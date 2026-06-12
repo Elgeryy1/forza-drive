@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ForzaDrive OBS Overlay</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: transparent; overflow: hidden; font-family: Rajdhani, Arial, sans-serif; color: white; }
+    .overlay { position: fixed; inset: 0; width: 1920px; height: 1080px; }
+    .speed-panel { position: absolute; left: 40px; bottom: 80px; display: flex; gap: 14px; align-items: flex-end; }
+    .gear { width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; background: #ffd23f; color: #050505; font: 900 38px monospace; border: 4px solid rgba(0,0,0,.55); }
+    .speed { font-size: 104px; font-weight: 800; line-height: .82; text-shadow: 0 0 24px rgba(0,229,255,.7); }
+    .speed.speeding { color: #ff3b30; text-shadow: 0 0 24px rgba(255,59,48,.85); }
+    .unit { color: #a8b3c2; font-size: 20px; letter-spacing: 3px; margin-top: 8px; }
+    .inputs { position: absolute; left: 246px; bottom: 82px; display: flex; gap: 8px; align-items: flex-end; }
+    .bar { width: 12px; height: 76px; border-radius: 3px; background: rgba(255,255,255,.13); position: relative; overflow: hidden; }
+    .fill { position: absolute; bottom: 0; width: 100%; transition: height 50ms linear; }
+    .throttle { background: #34a853; }
+    .brake { background: #ea4335; }
+    .rpm-track { position: absolute; left: 0; right: 0; bottom: 50px; height: 8px; background: rgba(0,0,0,.45); }
+    .rpm-fill { height: 100%; width: 0; background: #00e5ff; transition: width 50ms linear, background 80ms linear; }
+    .lap { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); display: none; gap: 24px; align-items: center; padding: 10px 18px; border-radius: 8px; background: rgba(0,0,0,.72); border: 1px solid rgba(0,229,255,.32); }
+    .label { color: #a8b3c2; font-size: 11px; letter-spacing: 2px; }
+    .time { font: 800 30px monospace; }
+    .delta { font: 800 18px monospace; }
+    .delta.positive { color: #ff3b30; }
+    .delta.negative { color: #34a853; }
+    .trap { position: absolute; top: 86px; right: 40px; display: none; gap: 10px; align-items: center; padding: 10px 18px; border-radius: 8px; background: #ea4335; font-weight: 800; font-size: 20px; }
+    .status { position: absolute; right: 40px; bottom: 320px; padding: 8px 12px; border-radius: 6px; background: rgba(0,0,0,.55); color: #a8b3c2; font: 700 12px monospace; letter-spacing: 1px; }
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@700;800&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <main class="overlay">
+    <section class="speed-panel">
+      <div class="gear" id="gear">N</div>
+      <div>
+        <div class="speed" id="speed">0</div>
+        <div class="unit">KM/H</div>
+      </div>
+    </section>
+    <section class="inputs">
+      <div class="bar"><div class="fill brake" id="brakeBar"></div></div>
+      <div class="bar"><div class="fill throttle" id="throttleBar"></div></div>
+    </section>
+    <div class="rpm-track"><div class="rpm-fill" id="rpmBar"></div></div>
+    <section class="lap" id="lapPanel">
+      <div><div class="label">VUELTA</div><div class="time" id="lapTime">0:00.00</div></div>
+      <div><div class="label">MEJOR</div><div class="time" id="bestLap">--:--.--</div></div>
+      <div class="delta" id="lapDelta"></div>
+    </section>
+    <section class="trap" id="trap"><span>RADAR</span><span id="trapLimit">120</span></section>
+    <div class="status" id="status">CONNECTING ws://localhost:8765</div>
+  </main>
+  <script>
+    const els = {
+      speed: document.getElementById("speed"),
+      gear: document.getElementById("gear"),
+      throttle: document.getElementById("throttleBar"),
+      brake: document.getElementById("brakeBar"),
+      rpm: document.getElementById("rpmBar"),
+      lapPanel: document.getElementById("lapPanel"),
+      lapTime: document.getElementById("lapTime"),
+      bestLap: document.getElementById("bestLap"),
+      lapDelta: document.getElementById("lapDelta"),
+      trap: document.getElementById("trap"),
+      trapLimit: document.getElementById("trapLimit"),
+      status: document.getElementById("status")
+    };
+
+    let lastFrame = 0;
+    function connect() {
+      const ws = new WebSocket("ws://localhost:8765");
+      ws.onopen = () => els.status.textContent = "LIVE";
+      ws.onclose = () => { els.status.textContent = "RECONNECTING"; setTimeout(connect, 1500); };
+      ws.onerror = () => ws.close();
+      ws.onmessage = event => {
+        const now = performance.now();
+        if (now - lastFrame < 16) return;
+        lastFrame = now;
+        update(JSON.parse(event.data));
+      };
+    }
+
+    function update(d) {
+      const speed = Math.round(d.speed_kmh ?? d.speedKmh ?? 0);
+      const rpm = d.rpm ?? 0;
+      const maxRpm = d.max_rpm ?? d.maxRpm ?? 8000;
+      const rpmPct = Math.max(0, Math.min(100, rpm / maxRpm * 100));
+      els.speed.textContent = speed;
+      els.speed.className = "speed" + (speed > (d.speed_limit ?? 120) ? " speeding" : "");
+      const gear = d.gear ?? 11;
+      els.gear.textContent = gear === 0 ? "R" : gear === 11 ? "N" : gear;
+      els.throttle.style.height = Math.round((d.throttle ?? 0) / 255 * 100) + "%";
+      els.brake.style.height = Math.round((d.brake ?? 0) / 255 * 100) + "%";
+      els.rpm.style.width = rpmPct + "%";
+      els.rpm.style.background = rpmPct > 88 ? "#ff3b30" : rpmPct > 70 ? "#ffd23f" : "#00e5ff";
+      const trap = d.near_speed_trap ?? d.nearSpeedTrap;
+      els.trap.style.display = trap ? "flex" : "none";
+      if (trap) els.trapLimit.textContent = trap.limitKmh ?? trap.limit_kmh ?? 120;
+      if (d.lap_time_ms || d.best_lap_ms) {
+        els.lapPanel.style.display = "flex";
+        els.lapTime.textContent = fmt(d.lap_time_ms ?? 0);
+        els.bestLap.textContent = d.best_lap_ms ? fmt(d.best_lap_ms) : "--:--.--";
+        const delta = (d.lap_time_ms ?? 0) - (d.best_lap_ms ?? d.lap_time_ms ?? 0);
+        els.lapDelta.className = "delta " + (delta > 0 ? "positive" : "negative");
+        els.lapDelta.textContent = (delta > 0 ? "+" : "") + (delta / 1000).toFixed(3) + "s";
+      }
+    }
+
+    function fmt(ms) {
+      const m = Math.floor(ms / 60000);
+      const s = Math.floor((ms % 60000) / 1000);
+      const c = Math.floor((ms % 1000) / 10);
+      return `${m}:${String(s).padStart(2, "0")}.${String(c).padStart(2, "0")}`;
+    }
+    connect();
+  </script>
+</body>
+</html>

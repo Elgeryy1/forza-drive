@@ -1,0 +1,34 @@
+# Secrets / environment
+.env
+.env.*
+!.env.example
+
+# Keystores
+debug.keystore
+debug.keystore.base64
+*.keystore
+*.jks
+
+# Local machine config
+local.properties
+
+# Build output
+/build
+app/build/
+.gradle/
+.kotlin/
+
+# IDE / tooling
+.idea/
+.vscode/
+.antigravity/
+*.iml
+.DS_Store
+/captures
+.externalNativeBuild
+.cxx
+
+# AI Studio / scaffolding artifacts
+metadata.json
+CODEX_PROMPT_*.md
+STITCH_PROMPT.md
