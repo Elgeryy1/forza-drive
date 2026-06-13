@@ -8,6 +8,12 @@
 
 A turn-by-turn GPS navigator for **Forza Horizon**, built as a native Android app. The game streams its telemetry over UDP ("Data Out" / Car Dash format); ForzaDrive listens on the local network, plots your car on a live map of the in-game world, computes real road routes with Dijkstra, and speaks driving instructions out loud — on your phone **and** on your car's screen via native Android Auto rendering.
 
+## Screenshot
+
+<p align="center"><img src="docs/screenshots/map.png" width="280" alt="ForzaDrive live map / GPS navigator"/></p>
+
+> The live navigator: in-game world map with destination search, your car's position and the bottom action bar. "ESPERANDO FORZA" means it's listening for UDP telemetry from the game (the HUD and routing light up once the game starts streaming).
+
 ## Features
 
 - **UDP telemetry parsing** — decodes 324-byte Car Dash packets (little-endian `ByteBuffer`) into position, speed, RPM, gear, pedals, G-forces, tire slip and wheel speeds at full packet rate (default port `20440`).
