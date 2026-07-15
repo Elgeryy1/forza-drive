@@ -219,6 +219,7 @@ class UdpListenerService : Service() {
 
                 while (socket != null && !socket!!.isClosed) {
                     try {
+                        packet.prepareForReceive()
                         socket!!.receive(packet)
                         val length = packet.length
                         val payload = packet.data.copyOf(length)
